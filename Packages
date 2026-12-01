@@ -481,3 +481,20 @@ Description: A tweak which brings back the old Twitter experience, with the feat
 Author: NeoFreeBird
 Name: NeoFreeBird
 
+Package: com.nfb.tweak
+Version: 7.4.0-1+debug
+Architecture: iphoneos-arm64
+Maintainer: NeoFreeBird
+Installed-Size: 14472
+Depends: mobilesubstrate
+Conflicts: com.den.twigalaxy, xyz.cypwn.twigalaxy, xyz.cypwn.bhtwitter, com.netskao.twitternoads, xyz.cypwn.bringbacktwitter
+Filename: ./debs/com.nfb.tweak_7.4.0-1+debug_iphoneos-arm64.deb
+Size: 4921826
+MD5sum: c77da819b0e1a26b65fd5dd7da9189f4
+SHA1: e6cb70ed214c4268f68c1043f13c3b6eee47adc0
+SHA256: 27acb03b636c188061ae9689dca7c533cb14cac25eec199bcaaa89a39b9c8800
+Section: Tweaks
+Description: A tweak which brings back the old Twitter experience, with the features of X.
+Author: NeoFreeBird
+Name: NeoFreeBird
+
