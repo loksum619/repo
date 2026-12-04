@@ -247,6 +247,21 @@ Icon: file:///var/jb/Library/Application Support/Regram/Resources.bundle/logo_fi
 Name: Regram for Instagram
 Sileodepiction: https://apt.fouadraheb.com/package/com.fouadraheb.regram
 
+Package: com.gavin.swapfix
+Version: 0.6.4-arm64.1
+Architecture: iphoneos-arm64e
+Maintainer: gavin / ported for iPhone10,6 20H392
+Depends: firmware (>= 16.0), preferenceloader
+Filename: ./debs/swapfix-iphone10_6-20H392-arm64.deb
+Size: 31386
+MD5sum: 145d4ac8d27c650e0264792e463e12d4
+SHA1: 893a38a5cb5ed591573731048ab1a01142c8bd88
+SHA256: 7261225d19a3c07bdd839ca48a68ccfb9310a35d5873bfc07d38d4d4b41a3a86
+Section: Tweaks
+Description: SwapFix arm64 build for iPhone10,6 / iOS 16.7.16 (20H392) RootHide. Expands swapfile limit + enables iPad-style freezer + Jetsam band 95 app protection.
+Author: gavin
+Name: SwapFix (iPhone X 16.7.16 arm64)
+
 Package: com.ginsu.ytmusicultimate
 Version: 2.4.1
 Architecture: iphoneos-arm64
