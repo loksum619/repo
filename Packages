@@ -195,6 +195,38 @@ Icon: https://raw.githubusercontent.com/dayanch96/YTLite/refs/heads/main/Resourc
 Name: YTLite
 Sileodepiction: https://raw.githubusercontent.com/dayanch96/YTLite/main/Resources/depiction.json
 
+Package: com.eevee.spotify
+Version: 7.5.1
+Architecture: iphoneos-arm64
+Maintainer: jaydenjcpy
+Installed-Size: 27408
+Depends: dev.theos.orion (>= 1.0.0), firmware (>= 16.1)
+Filename: ./debs/com.eevee.spotify_7.5.1_iphoneos-arm64.deb
+Size: 2849076
+MD5sum: e7f7a024e786c47285f033d6a26d9514
+SHA1: f10d81ac4e8c2b3d8fae56d8e4b60e4e36dfec4c
+SHA256: 1172f84311bb79b959f0fe844ef3a8cb204a77bb007a018a90cff8b035ea94b4
+Section: Tweaks
+Description: A tweak to get Spotify Premium for free, just like Spotilife
+Author: Eevee
+Name: EeveeSpotify
+
+Package: com.eevee.spotify
+Version: 7.5.1
+Architecture: iphoneos-arm64e
+Maintainer: jaydenjcpy
+Installed-Size: 27476
+Depends: dev.theos.orion (>= 1.0.0), firmware (>= 16.1)
+Filename: ./debs/com.eevee.spotify_7.5.1_iphoneos-arm64e-roothide.deb
+Size: 2923750
+MD5sum: 7757392ba336abc0d7d0019c8ec55dd1
+SHA1: c66c56e22a76c5513667c1ba3f232a7a67ca853e
+SHA256: eaa9f7c97b4a8233a5405c02dfbba5d4e301c7c0e0431320cdc61c30b4a68d81
+Section: Tweaks
+Description: A tweak to get Spotify Premium for free, just like Spotilife
+Author: Eevee
+Name: EeveeSpotify
+
 Package: com.fouadraheb.regram
 Version: 7.0
 Architecture: iphoneos-arm64
