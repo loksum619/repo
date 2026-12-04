@@ -195,22 +195,6 @@ Icon: https://raw.githubusercontent.com/dayanch96/YTLite/refs/heads/main/Resourc
 Name: YTLite
 Sileodepiction: https://raw.githubusercontent.com/dayanch96/YTLite/main/Resources/depiction.json
 
-Package: com.eevee.spotify
-Version: 7.5.0
-Architecture: iphoneos-arm64e
-Maintainer: jaydenjcpy
-Installed-Size: 26584
-Depends: dev.theos.orion (>= 1.0.0), firmware (>= 16.1)
-Filename: ./debs/com.eevee.spotify_7.5.0_iphoneos-arm64e-roothide.deb
-Size: 2627878
-MD5sum: 274d55f237c2890019e93cbaa292f41a
-SHA1: b269e92b903a0c3e57d4ba2bfa99d527e40a781d
-SHA256: 359b0e9616b17807eebd4919481d90c8420f90ca9a23c64b75631994162990a7
-Section: Tweaks
-Description: A tweak to get Spotify Premium for free, just like Spotilife
-Author: Eevee
-Name: EeveeSpotify
-
 Package: com.fouadraheb.regram
 Version: 7.0
 Architecture: iphoneos-arm64
