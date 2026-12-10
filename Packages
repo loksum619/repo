@@ -463,34 +463,17 @@ Name: QQiPadModeLogin
 Sponsor: thebigboss.org <http://thebigboss.org>
 
 Package: com.nfb.tweak
-Version: 7.3.1-1+debug
+Version: 7.4.1-1+debug
 Architecture: iphoneos-arm64
 Maintainer: NeoFreeBird
-Installed-Size: 14128
+Installed-Size: 14548
 Depends: mobilesubstrate
 Conflicts: com.den.twigalaxy, xyz.cypwn.twigalaxy, xyz.cypwn.bhtwitter, com.netskao.twitternoads, xyz.cypwn.bringbacktwitter
-Filename: ./debs/com.nfb.tweak_7.3.1-1+debug_iphoneos-arm64.deb
-Size: 4852646
-MD5sum: 9a340d91a6ff1e3faf97f02e3a5f5737
-SHA1: d8abadd5271d56b6f09905bc2e89f88ac3916270
-SHA256: 853a887fd6e230b700cede591d5a43238a9336b986a17a830b34c6146b0fb3e0
-Section: Tweaks
-Description: A tweak which brings back the old Twitter experience, with the features of X.
-Author: NeoFreeBird
-Name: NeoFreeBird
-
-Package: com.nfb.tweak
-Version: 7.4.0-1+debug
-Architecture: iphoneos-arm64
-Maintainer: NeoFreeBird
-Installed-Size: 14472
-Depends: mobilesubstrate
-Conflicts: com.den.twigalaxy, xyz.cypwn.twigalaxy, xyz.cypwn.bhtwitter, com.netskao.twitternoads, xyz.cypwn.bringbacktwitter
-Filename: ./debs/com.nfb.tweak_7.4.0-1+debug_iphoneos-arm64.deb
-Size: 4921826
-MD5sum: c77da819b0e1a26b65fd5dd7da9189f4
-SHA1: e6cb70ed214c4268f68c1043f13c3b6eee47adc0
-SHA256: 27acb03b636c188061ae9689dca7c533cb14cac25eec199bcaaa89a39b9c8800
+Filename: ./debs/com.nfb.tweak_7.4.1-1+debug_iphoneos-arm64.deb
+Size: 4939756
+MD5sum: c79d548528f28940a22c90b030532798
+SHA1: 0e0488820c30f9a2816c86ebb2dddefd1a953873
+SHA256: 9d7441b6f1d5d9b04d87815eb5b3837446888d8f0a64867f9a3dee5db4456b1f
 Section: Tweaks
 Description: A tweak which brings back the old Twitter experience, with the features of X.
 Author: NeoFreeBird
