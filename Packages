@@ -479,3 +479,21 @@ Description: A tweak which brings back the old Twitter experience, with the feat
 Author: NeoFreeBird
 Name: NeoFreeBird
 
+Package: xyz.cypwn.Regram-Unleashed
+Version: 1.1.1
+Architecture: iphoneos-arm64
+Maintainer: CyPwn
+Depends: firmware (>= 14.0), com.fouadraheb.regram (>= 7.4), com.fouadraheb.regram (<< 7.5)
+Filename: ./debs/xyz.cypwn.Regram-Unleashed_1.1.1_iphoneos-arm64.deb
+Size: 15646
+MD5sum: 1c8ca30c511ab640ac243de07c15543b
+SHA1: 1be461f8ef9b556e18d55b55d68f9da915bfc7d2
+SHA256: b9627516442c17bf6de369488ffd3483886a3e5ad6419b48f6845d62504b6f93
+Section: Tweaks
+Description: Unleashed for Regram 7.4 and 7.4.1. Unlocked and ready to roll.
+Author: Billie
+Depiction: https://repo.cypwn.xyz/depiction/3724
+Icon: https://repo.cypwn.xyz/packages/RegramUnleashed-Rootless/icon.png
+Name: Regram Unleashed
+Sileodepiction: https://repo.cypwn.xyz/sileo_depiction/3724
+
