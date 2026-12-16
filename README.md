@@ -35,9 +35,9 @@ Invalid Debian package names are reported as warnings because correcting a packa
 
 ## Automation behaviour
 
-The current index-update workflow runs when files under debs/ change on main, or when manually dispatched from GitHub Actions. It does not automatically run when Packages, Release, or the validator changes. Pull requests run the validation workflow when repository, index, workflow, test, or package files change.
+The package-index publisher is manual-only. Before it generates or publishes a new index, the operator must explicitly confirm in the GitHub Actions input that every package in the public index is owned or authorized for redistribution. Automatic publishing on every debs/ push is disabled. The workflow uses serialized runs, a pinned checkout action, fail-fast shell execution, and deterministic gzip output.
 
-The existing update workflow has not been expanded as part of this maintenance. Review its workflow run after any manual dispatch.
+Pull requests run the validation workflow when repository, index, workflow, test, or package files change. The validation workflow is read-only and does not publish packages.
 
 ## Security and trust
 
