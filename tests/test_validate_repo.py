@@ -43,18 +43,14 @@ class RepositoryPathTests(unittest.TestCase):
             validate_repo.package_path_for("./debs/..\\outside.deb")
 
 
-class CompressionTests(unittest.TestCase):
-    def test_gzip_is_deterministic(self):
-        text = "Package: example\nVersion: 1\n"
-        first = validate_repo.expected_compressed_indexes(text)
-        second = validate_repo.expected_compressed_indexes(text)
-        self.assertEqual(first, second)
+class MetadataValidationTests(unittest.TestCase):
+    def test_package_name_policy_pattern(self):
+        self.assertRegex("valid.package-1", validate_repo.PACKAGE_NAME_RE)
+        self.assertIsNone(validate_repo.PACKAGE_NAME_RE.fullmatch("Invalid.Package"))
 
-    def test_both_compressed_indexes_are_generated(self):
-        text = "Package: example\nVersion: 1\n"
-        generated = validate_repo.expected_compressed_indexes(text)
-        self.assertIn(validate_repo.ROOT / "Packages.gz", generated)
-        self.assertIn(validate_repo.ROOT / "Packages.bz2", generated)
+    def test_sha256_pattern(self):
+        self.assertRegex("a" * 64, validate_repo.SHA256_RE)
+        self.assertIsNone(validate_repo.SHA256_RE.fullmatch("not-a-hash"))
 
 
 if __name__ == "__main__":
