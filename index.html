@@ -1,98 +1,169 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
-    <link rel="icon" href="favicon.ico" type="image/x-icon">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Sileo Repo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="loksum 的 iOS APT 套件來源，可透過 Sileo 加入。">
+    <meta name="theme-color" content="#f5f5f7">
+    <meta name="color-scheme" content="light">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <title>loksum Repo — Sileo Source</title>
     <style>
-        /* Apple 系統字體排版 */
         :root {
-            --apple-blue: #0071e3;
-            --apple-bg: #f5f5f7;
+            color-scheme: light;
+            --accent: #0071e3;
+            --page: #f5f5f7;
+            --ink: #1d1d1f;
+            --muted: #6e6e73;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            min-height: 100%;
+            background: var(--page);
         }
 
         body {
+            display: grid;
+            min-height: 100vh;
+            min-height: 100svh;
             margin: 0;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            background-color: var(--apple-bg);
-            font-family: "SF Pro Display", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            padding: 28px max(24px, env(safe-area-inset-right))
+                28px max(24px, env(safe-area-inset-left));
+            place-items: center;
+            color: var(--ink);
+            background: var(--page);
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+                Helvetica, Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
-        }
-
-        /* 核心按鈕容器 */
-        .apple-container {
             text-align: center;
-            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        /* Apple 風格按鈕 */
+        main {
+            width: min(100%, 440px);
+            padding: 24px 0;
+        }
+
+        .eyebrow {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(32px, 8vw, 44px);
+            font-weight: 700;
+            letter-spacing: -0.045em;
+        }
+
+        .intro {
+            max-width: 34em;
+            margin: 16px auto 28px;
+            color: var(--muted);
+            font-size: 16px;
+            line-height: 1.65;
+        }
+
         .sileo-button {
             display: inline-flex;
+            min-height: 48px;
             align-items: center;
-            padding: 12px 28px;
+            justify-content: center;
+            padding: 13px 28px;
+            border: 0;
+            border-radius: 999px;
+            color: #fff;
+            background: var(--accent);
+            box-shadow: 0 4px 12px rgb(0 113 227 / 20%);
             font-size: 17px;
-            font-weight: 500;
-            color: white;
-            background-color: var(--apple-blue);
+            font-weight: 600;
+            letter-spacing: -0.02em;
             text-decoration: none;
-            border-radius: 980px; /* Apple 招牌超圓角 */
-            letter-spacing: -0.022em;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
+            transition: background-color 160ms ease, transform 160ms ease,
+                box-shadow 160ms ease;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        /* 滑鼠懸停效果 (Apple 特有的微小變化) */
         .sileo-button:hover {
-            background-color: #0077ed;
-            box-shadow: 0 8px 20px rgba(0, 113, 227, 0.3);
-            transform: scale(1.02);
+            background: #0077ed;
+            box-shadow: 0 7px 18px rgb(0 113 227 / 25%);
         }
 
-        /* 按下時的縮放感 */
         .sileo-button:active {
-            transform: scale(0.96);
-            opacity: 0.8;
+            transform: scale(0.97);
         }
 
-        /* 加入 Sileo 專屬圖標的微調 */
-        .icon {
-            margin-right: 8px;
-            width: 20px;
-            height: 20px;
+        .sileo-button:focus-visible,
+        .source-link:focus-visible {
+            outline: 3px solid #1d1d1f;
+            outline-offset: 4px;
         }
 
-        /* 底部的小字備註 (Apple 風格的隱形文字) */
-        .footer-note {
-            margin-top: 20px;
+        .source-label {
+            margin: 30px 0 6px;
+            color: var(--muted);
             font-size: 12px;
-            color: #86868b;
-            font-weight: 400;
-            opacity: 0;
-            animation: fadeIn 1s forwards 0.5s;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
         }
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+        .source-link {
+            color: var(--muted);
+            font-size: 13px;
+            overflow-wrap: anywhere;
+            text-underline-offset: 3px;
+        }
+
+        footer {
+            margin-top: 36px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
         }
     </style>
 </head>
 <body>
+    <main>
+        <p class="eyebrow">LOKSUM REPOSITORY</p>
+        <h1>iOS 套件來源</h1>
+        <p class="intro">
+            使用 iPhone 或 iPad 的 Safari 開啟此頁，按下方按鈕即可將套件來源加入 Sileo。
+        </p>
 
-    <div class="apple-container">
-        <a href="sileo://source/https://loksum619.github.io/repo/" class="apple-container">
-            <div class="sileo-button">
-                <span>Add to Sileo</span>
-            </div>
+        <a
+            class="sileo-button"
+            href="sileo://source/https://loksum619.github.io/repo/"
+            aria-label="將 loksum 套件來源加入 Sileo"
+        >Add to Sileo</a>
+
+        <p class="source-label">APT Source</p>
+        <a class="source-link" href="https://loksum619.github.io/repo/">
+            https://loksum619.github.io/repo/
         </a>
-        
-        
-    </div>
 
+        <footer>
+            適用於支援 APT 套件來源的越獄套件管理器。
+        </footer>
+    </main>
 </body>
 </html>
