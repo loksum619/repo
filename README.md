@@ -1,44 +1,52 @@
 # loksum iOS Package Repository
 
-This repository hosts a static APT package source for Sileo and compatible package managers.
+This repository is a static APT source intended for Sileo and compatible package managers.
 
 - **APT source:** https://loksum619.github.io/repo/
 - **Add to Sileo:** [Open the Sileo source link](sileo://source/https://loksum619.github.io/repo/)
-
-## Adding or updating a package
-
-1. Place the Debian package archive in the debs/ directory.
-2. Check that its Debian control metadata is correct (Package, Version, and Architecture).
-3. Submit the change to main. The package-index workflow regenerates Packages, Packages.gz, and Packages.bz2 when package files, index metadata, or the generator changes.
-4. The validation workflow checks package metadata and file integrity in pull requests.
-
-To run the integrity check locally, install dpkg-dev and run:
-
-    python3 scripts/validate_repo.py
-
-To regenerate the canonical Packages index and verify that it matches the package archives:
-
-    python3 scripts/validate_repo.py --write-index --check-index
-
-The index generator uses the package name reported by dpkg-deb. If a package archive contains a package-name case mismatch, the index is normalized to the archive's canonical value; the .deb itself is not modified.
-
-## What the checks cover
-
-The validator checks that every .deb is indexed exactly once, every index entry points to a file inside debs/, file sizes and SHA-256 hashes match, and the package name, version, and architecture agree with the actual Debian archive.
-
-These checks verify repository consistency only. They do not establish that a package is safe, authentic, correctly licensed, or authorized for redistribution.
-
-## Redistribution and package safety
-
-Only publish packages that you own or have explicit permission to redistribute. Do not upload cracked applications, modified paid-app binaries, or other material that infringes a developer's rights. For third-party packages, retain the upstream project URL, author attribution, and applicable licence information. Review each package's provenance before publishing it.
 
 ## Repository layout
 
 - debs/ — Debian package archives.
 - Packages — plain-text APT package index.
-- Packages.gz and Packages.bz2 — compressed copies of the package index.
-- Release — APT repository release metadata.
+- Packages.gz and Packages.bz2 — compressed copies of the index.
+- Release — repository release metadata.
 - index.html — GitHub Pages landing page.
-- .github/workflows/update_repo.yml — rebuilds package indexes after package or generator changes on main.
-- .github/workflows/repo_validation.yml — validates package files in pull requests.
-- scripts/validate_repo.py — package-index and archive integrity checker.
+- .github/workflows/repo_validation.yml — pull-request checks.
+- .github/workflows/update_repo.yml — existing package-index automation.
+- scripts/validate_repo.py — repository integrity checker.
+- tests/ — validator unit tests.
+
+## Validation
+
+Install Debian packaging tools (dpkg-dev) and use Python 3.10 or newer.
+
+Check that the committed plain and compressed indexes match the Debian archives, and that Release advertises the architectures present in the index:
+
+    python3 scripts/validate_repo.py --check-index --check-release
+
+Run the validator's unit tests:
+
+    python3 -m unittest discover -s tests -v
+
+Regenerate all three package indexes from the archives:
+
+    python3 scripts/validate_repo.py --write-index
+
+The write command updates Packages, Packages.gz, and Packages.bz2 together. Run the check command afterwards before committing.
+
+The validator checks package metadata, index identity, file coverage, file size, SHA-256, compressed-index consistency, and Release architecture consistency. Invalid Debian package names are reported as warnings because correcting the package control archive requires rebuilding the corresponding .deb.
+
+## Automation behaviour
+
+The current index-update workflow runs when files under debs/ change on main, or when manually dispatched from GitHub Actions. It does not automatically run when Packages, Release, or the validator changes. Pull requests run the validation workflow when repository, index, workflow, test, or package files change.
+
+The update workflow is retained as the existing publisher; it has not been expanded as part of the validation changes. Review workflow runs after any manual dispatch.
+
+## Security and trust
+
+**This repository currently does not publish a signed InRelease or Release.gpg file.** The Release file also does not yet contain the checksum sections needed for a complete signed APT metadata chain. A package SHA-256 inside Packages alone does not authenticate the index itself. Treat this source as an unsigned repository; do not rely on it for security-sensitive installations until signed Release metadata and client-side key verification are configured.
+
+A signing workflow requires a dedicated repository signing key, its public key distributed to users, and the private key/passphrase stored as GitHub Actions secrets. Never commit a private key or paste it into an issue, pull request, or chat.
+
+Only publish packages that you own or have explicit permission to redistribute. Retain upstream attribution and licence information for third-party software. Repository integrity checks do not establish package provenance, safety, authenticity, or redistribution rights.
