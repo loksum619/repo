@@ -10,7 +10,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apt-index-${{ github.ref }}
@@ -18,17 +18,19 @@ concurrency:
 
 jobs:
   require-redistribution-review:
-    if: ${{ inputs.redistribution_reviewed != true }}
+    if: ${{ inputs.redistribution_reviewed != true || github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Stop until package redistribution is reviewed
+      - name: Stop until package redistribution is reviewed on main
         run: |
-          echo "Index publishing is blocked until redistribution rights are reviewed and explicitly confirmed."
+          echo "Index publishing is blocked until redistribution rights are reviewed and explicitly confirmed on main."
           exit 1
 
   update-repo:
-    if: ${{ inputs.redistribution_reviewed == true }}
+    if: ${{ inputs.redistribution_reviewed == true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 15
     steps:
       - name: Checkout repository
