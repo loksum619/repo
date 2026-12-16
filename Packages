@@ -195,6 +195,24 @@ Icon: https://raw.githubusercontent.com/dayanch96/YTLite/refs/heads/main/Resourc
 Name: YTLite
 Sileodepiction: https://raw.githubusercontent.com/dayanch96/YTLite/main/Resources/depiction.json
 
+Package: com.dvntm.ytlite
+Version: 6.0.2
+Architecture: iphoneos-arm64
+Maintainer: dvntm
+Installed-Size: 40812
+Depends: mobilesubstrate
+Filename: ./debs/YTPlus_6.0.2_iphoneos-arm64_itzzacecracked.deb
+Size: 13974224
+MD5sum: c5d22204f136ed00cf320fa2695f8529
+SHA1: 6da196f279fe9145bf822568139819fe539ddcbe
+SHA256: 2241bcca1af73a4ce7ffe013f0f0a96667e85308105efdb7c05bd123d93ecc0b
+Section: Tweaks
+Description: YTPlus 6.0.2
+Author: dvntm
+Icon: https://raw.githubusercontent.com/dayanch96/YTLite/refs/heads/main/Resources/icon.png
+Name: YTLite
+Sileodepiction: https://raw.githubusercontent.com/dayanch96/YTLite/main/Resources/depiction.json
+
 Package: com.eevee.spotify
 Version: 7.5.1
 Architecture: iphoneos-arm64
