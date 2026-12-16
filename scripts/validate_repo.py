@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Validate the APT index and the Debian archives stored in ./debs."""
+"""Validate committed APT indexes against the Debian archives in ./debs."""
 
 from __future__ import annotations
 
 import argparse
+import bz2
+import gzip
 import hashlib
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEBS_DIR = ROOT / "debs"
 PACKAGES_FILE = ROOT / "Packages"
+COMPRESSED_INDEXES = {
+    ROOT / "Packages.gz": "gzip",
+    ROOT / "Packages.bz2": "bzip2",
+}
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 
 
 class ValidationError(Exception):
@@ -22,6 +28,7 @@ class ValidationError(Exception):
 
 
 def parse_control(text: str, source: str) -> list[dict[str, str]]:
+    """Parse Debian control paragraphs, preserving folded continuation lines."""
     records: list[dict[str, str]] = []
     fields: dict[str, str] = {}
     previous_key: str | None = None
@@ -37,22 +44,20 @@ def parse_control(text: str, source: str) -> list[dict[str, str]]:
         if not line:
             finish_record()
             continue
-
-        if line[0] in " \t":
+        if line.startswith((" ", "\t")):
             if previous_key is None:
                 raise ValidationError(
                     f"{source}:{line_number}: continuation without a field"
                 )
             fields[previous_key] += "\n" + line[1:]
             continue
-
         if ":" not in line:
             raise ValidationError(f"{source}:{line_number}: malformed control field")
 
         key, value = line.split(":", 1)
-        if not key or key in fields:
+        if not key or key in fields or any(ch.isspace() for ch in key):
             raise ValidationError(
-                f"{source}:{line_number}: empty or duplicate field {key!r}"
+                f"{source}:{line_number}: invalid or duplicate field {key!r}"
             )
         fields[key] = value.lstrip()
         previous_key = key
@@ -62,10 +67,11 @@ def parse_control(text: str, source: str) -> list[dict[str, str]]:
 
 
 def package_path_for(filename: str) -> Path:
+    """Resolve an index path and ensure it stays inside debs/."""
     if not filename.startswith("./debs/") or "\\" in filename:
         raise ValidationError(f"Unsafe package Filename: {filename!r}")
 
-    candidate = ROOT / Path(filename[2:])
+    candidate = ROOT / filename[2:]
     if candidate.is_symlink():
         raise ValidationError(f"Package path must not be a symlink: {filename}")
 
@@ -75,98 +81,29 @@ def package_path_for(filename: str) -> Path:
     except ValueError as exc:
         raise ValidationError(f"Package path escapes debs/: {filename!r}") from exc
 
-    if not resolved.is_file():
-        raise ValidationError(f"Package file is missing or not regular: {filename}")
+    if not resolved.is_file() or resolved.suffix != ".deb":
+        raise ValidationError(f"Package file is missing or invalid: {filename}")
     return resolved
 
 
-def run_deb_fields(path: Path, filename: str, *fields: str) -> dict[str, str]:
+def run_control_fields(path: Path, filename: str) -> dict[str, str]:
     try:
         result = subprocess.run(
-            ["dpkg-deb", "-f", str(path), *fields],
+            ["dpkg-deb", "-f", str(path)],
             check=True,
             capture_output=True,
             text=True,
         )
     except FileNotFoundError as exc:
-        raise ValidationError(
-            "dpkg-deb is not installed. Install the dpkg package."
-        ) from exc
+        raise ValidationError("dpkg-deb is unavailable; install dpkg-dev.") from exc
     except subprocess.CalledProcessError as exc:
-        message = exc.stderr.strip() or str(exc)
-        raise ValidationError(f"Invalid Debian package {filename}: {message}") from exc
+        detail = exc.stderr.strip() or str(exc)
+        raise ValidationError(f"Invalid Debian package {filename}: {detail}") from exc
 
     records = parse_control(result.stdout, filename)
     if len(records) != 1:
-        raise ValidationError(f"Could not read control metadata from {filename}")
+        raise ValidationError(f"Could not parse control metadata from {filename}")
     return records[0]
-
-
-def generated_index() -> str:
-    if not DEBS_DIR.is_dir():
-        raise ValidationError("The debs/ directory is missing.")
-
-    try:
-        result = subprocess.run(
-            ["dpkg-scanpackages", "-m", "./debs"],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError as exc:
-        raise ValidationError(
-            "dpkg-scanpackages is not installed. Install the dpkg-dev package."
-        ) from exc
-    except subprocess.CalledProcessError as exc:
-        message = exc.stderr.strip() or str(exc)
-        raise ValidationError(f"dpkg-scanpackages failed: {message}") from exc
-
-    return result.stdout
-
-
-def canonicalize_package_names(index_text: str) -> str:
-    """Match Package field casing to the value returned by dpkg-deb."""
-    paragraphs = index_text.strip().split("\n\n")
-    normalized: list[str] = []
-
-    for number, paragraph in enumerate(paragraphs, start=1):
-        records = parse_control(paragraph, f"generated Packages record {number}")
-        if len(records) != 1:
-            raise ValidationError(f"Could not parse generated index record {number}")
-
-        record = records[0]
-        filename = record.get("Filename", "")
-        package_path = package_path_for(filename)
-        archive = run_deb_fields(
-            package_path, filename, "Package", "Version", "Architecture"
-        )
-        archive_name = archive.get("Package", "")
-        index_name = record.get("Package", "")
-
-        if not archive_name or not index_name:
-            raise ValidationError(f"Missing Package field for {filename}")
-        if index_name != archive_name:
-            if index_name.casefold() != archive_name.casefold():
-                raise ValidationError(
-                    f"Package identifier mismatch for {filename}: "
-                    f"index={index_name!r}, archive={archive_name!r}"
-                )
-
-            lines = paragraph.splitlines()
-            replaced = False
-            for line_number, line in enumerate(lines):
-                if line.startswith("Package:"):
-                    lines[line_number] = f"Package: {archive_name}"
-                    replaced = True
-                    break
-            if not replaced:
-                raise ValidationError(f"Package field not found for {filename}")
-            paragraph = "\n".join(lines)
-
-        normalized.append(paragraph)
-
-    return "\n\n".join(normalized) + "\n"
 
 
 def sha256_file(path: Path) -> str:
@@ -177,52 +114,55 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def validate_index(index_text: str) -> tuple[int, set[str]]:
-    records = parse_control(index_text, "generated Packages index")
+def all_deb_files() -> set[str]:
+    files: set[str] = set()
+    for path in DEBS_DIR.rglob("*.deb"):
+        relative = path.relative_to(ROOT).as_posix()
+        if path.is_symlink():
+            raise ValidationError(f"Symlinked Debian package is not allowed: {relative}")
+        if not path.is_file():
+            raise ValidationError(f"Package path is not a regular file: {relative}")
+        files.add("./" + relative)
+    return files
+
+
+def validate_index(index_text: str) -> tuple[int, set[str], set[str]]:
+    records = parse_control(index_text, "Packages")
     if not records:
-        raise ValidationError("The generated Packages index is empty.")
+        raise ValidationError("The Packages index is empty.")
 
     indexed_files: set[str] = set()
-    package_identities: set[tuple[str, str, str]] = set()
-    required_fields = ("Package", "Version", "Architecture", "Filename", "Size", "SHA256")
+    identities: set[tuple[str, str, str]] = set()
+    architectures: set[str] = set()
+    required = ("Package", "Version", "Architecture", "Filename", "Size", "SHA256")
 
     for number, record in enumerate(records, start=1):
-        missing = [field for field in required_fields if not record.get(field)]
+        missing = [field for field in required if not record.get(field)]
         if missing:
             raise ValidationError(
-                f"Index record {number} is missing required fields: {', '.join(missing)}"
+                f"Index record {number} is missing: {', '.join(missing)}"
             )
 
-        identity = (
-            record["Package"],
-            record["Version"],
-            record["Architecture"],
-        )
-        if identity in package_identities:
+        identity = (record["Package"], record["Version"], record["Architecture"])
+        if identity in identities:
             raise ValidationError(
-                "Duplicate package identity: "
-                f"{identity[0]} {identity[1]} ({identity[2]})"
+                f"Duplicate package identity: {identity[0]} {identity[1]} ({identity[2]})"
             )
-        package_identities.add(identity)
+        identities.add(identity)
+        architectures.add(record["Architecture"])
 
         filename = record["Filename"]
-        package_path = package_path_for(filename)
         if filename in indexed_files:
             raise ValidationError(f"Duplicate Filename in index: {filename}")
         indexed_files.add(filename)
 
+        package_path = package_path_for(filename)
         try:
             expected_size = int(record["Size"])
         except ValueError as exc:
-            raise ValidationError(
-                f"Invalid Size in record {number}: {record['Size']!r}"
-            ) from exc
-
-        actual_size = package_path.stat().st_size
-        if expected_size != actual_size:
-            raise ValidationError(
-                f"Size mismatch for {filename}: index={expected_size}, file={actual_size}"
-            )
+            raise ValidationError(f"Invalid Size for {filename}") from exc
+        if expected_size != package_path.stat().st_size:
+            raise ValidationError(f"Size mismatch for {filename}")
 
         expected_hash = record["SHA256"]
         if not SHA256_RE.fullmatch(expected_hash):
@@ -230,9 +170,7 @@ def validate_index(index_text: str) -> tuple[int, set[str]]:
         if expected_hash.lower() != sha256_file(package_path):
             raise ValidationError(f"SHA256 mismatch for {filename}")
 
-        archive = run_deb_fields(
-            package_path, filename, "Package", "Version", "Architecture"
-        )
+        archive = run_control_fields(package_path, filename)
         for field in ("Package", "Version", "Architecture"):
             if archive.get(field) != record[field]:
                 raise ValidationError(
@@ -240,24 +178,55 @@ def validate_index(index_text: str) -> tuple[int, set[str]]:
                     f"index={record[field]!r}, archive={archive.get(field)!r}"
                 )
 
-    actual_files = {
-        "./debs/" + path.relative_to(DEBS_DIR).as_posix()
-        for path in DEBS_DIR.rglob("*.deb")
-        if path.is_file() and not path.is_symlink()
-    }
+        package_name = record["Package"]
+        if not PACKAGE_NAME_RE.fullmatch(package_name):
+            print(
+                f"WARNING: {package_name!r} is not a valid lowercase Debian package name; "
+                "the package archive itself must be corrected.",
+                file=sys.stderr,
+            )
 
+    actual_files = all_deb_files()
     unindexed = sorted(actual_files - indexed_files)
-    missing = sorted(indexed_files - actual_files)
+    missing_files = sorted(indexed_files - actual_files)
     if unindexed:
-        raise ValidationError(
-            "Debian packages missing from the generated index: " + ", ".join(unindexed)
-        )
-    if missing:
-        raise ValidationError(
-            "The index references packages not present in debs/: " + ", ".join(missing)
-        )
+        raise ValidationError("Unindexed .deb files: " + ", ".join(unindexed))
+    if missing_files:
+        raise ValidationError("Missing .deb files: " + ", ".join(missing_files))
 
-    return len(records), indexed_files
+    return len(records), indexed_files, architectures
+
+
+def check_compressed_indexes(index_text: str) -> None:
+    for path, algorithm in COMPRESSED_INDEXES.items():
+        if not path.is_file():
+            raise ValidationError(f"{path.name} is missing.")
+        try:
+            if algorithm == "gzip":
+                with gzip.open(path, "rt", encoding="utf-8") as handle:
+                    decoded = handle.read()
+            else:
+                with bz2.open(path, "rt", encoding="utf-8") as handle:
+                    decoded = handle.read()
+        except (OSError, EOFError) as exc:
+            raise ValidationError(f"{path.name} is corrupt: {exc}") from exc
+        if decoded != index_text:
+            raise ValidationError(f"{path.name} does not match Packages.")
+
+
+def validate_release_architectures(architectures: set[str]) -> None:
+    release = ROOT / "Release"
+    if not release.is_file():
+        raise ValidationError("Release metadata is missing.")
+    records = parse_control(release.read_text(encoding="utf-8"), "Release")
+    if len(records) != 1:
+        raise ValidationError("Release metadata is malformed.")
+    declared = set(records[0].get("Architectures", "").split())
+    if declared != architectures:
+        raise ValidationError(
+            "Release Architectures does not match Packages. "
+            f"declared={sorted(declared)}, actual={sorted(architectures)}"
+        )
 
 
 def main() -> int:
@@ -265,39 +234,30 @@ def main() -> int:
     parser.add_argument(
         "--check-index",
         action="store_true",
-        help="require the committed Packages file to match the generated index",
+        help="explicitly check Packages and both compressed indexes (the default)",
     )
     parser.add_argument(
-        "--write-index",
+        "--check-release",
         action="store_true",
-        help="write the validated, canonical generated index to Packages",
+        help="check that Release advertises exactly the architectures in Packages",
     )
     args = parser.parse_args()
 
     try:
-        generated = canonicalize_package_names(generated_index())
-        count, _ = validate_index(generated)
+        if not PACKAGES_FILE.is_file():
+            raise ValidationError("Packages is missing.")
+        index_text = PACKAGES_FILE.read_text(encoding="utf-8")
+        count, _, architectures = validate_index(index_text)
+        check_compressed_indexes(index_text)
+        print("OK: Packages.gz and Packages.bz2 match Packages.")
 
-        if args.write_index:
-            PACKAGES_FILE.write_text(generated, encoding="utf-8")
+        if args.check_release:
+            validate_release_architectures(architectures)
+            print("OK: Release architectures match Packages.")
 
-        if args.check_index:
-            if not PACKAGES_FILE.is_file():
-                raise ValidationError("The committed Packages file is missing.")
-            committed = PACKAGES_FILE.read_text(encoding="utf-8")
-            if committed != generated:
-                raise ValidationError(
-                    "Packages is out of date. Regenerate it with "
-                    "python3 scripts/validate_repo.py --write-index."
-                )
-
-        print(f"OK: validated {count} package records and every .deb file.")
-        if args.write_index:
-            print("OK: wrote the canonical package index to Packages.")
-        if args.check_index:
-            print("OK: committed Packages matches the generated index.")
+        print(f"OK: validated {count} package records and all .deb files.")
         return 0
-    except (OSError, ValidationError) as exc:
+    except (OSError, UnicodeError, ValidationError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

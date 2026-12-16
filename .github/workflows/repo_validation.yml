@@ -5,10 +5,16 @@ on:
     branches:
       - main
     paths:
-      - 'debs/**'
       - 'Packages'
+      - 'Packages.gz'
+      - 'Packages.bz2'
+      - 'Release'
+      - 'README.md'
+      - 'index.html'
       - 'scripts/**'
+      - 'tests/**'
       - '.github/workflows/**'
+      - 'debs/**'
 
 permissions:
   contents: read
@@ -20,6 +26,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout pull request
@@ -31,5 +38,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends dpkg-dev
 
-      - name: Validate package files and generated index
-        run: python3 scripts/validate_repo.py
+      - name: Run validator unit tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -v
+
+      - name: Validate package files and committed APT indexes
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_repo.py --check-index --check-release
