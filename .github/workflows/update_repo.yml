@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - 'debs/**'
+      - 'Packages'
+      - 'scripts/**'
+      - '.github/workflows/update_repo.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,10 +35,9 @@ jobs:
       - name: Generate and validate APT indexes
         run: |
           set -euo pipefail
-          dpkg-scanpackages -m ./debs > Packages
+          python3 scripts/validate_repo.py --write-index --check-index
           gzip -n -9 -c Packages > Packages.gz
           bzip2 -9 -c Packages > Packages.bz2
-          python3 scripts/validate_repo.py --check-index
 
       - name: Commit updated indexes
         run: |
