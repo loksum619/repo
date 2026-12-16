@@ -138,7 +138,9 @@ def canonicalize_package_names(index_text: str) -> str:
         record = records[0]
         filename = record.get("Filename", "")
         package_path = package_path_for(filename)
-        archive = run_deb_fields(package_path, filename, "Package")
+        archive = run_deb_fields(
+            package_path, filename, "Package", "Version", "Architecture"
+        )
         archive_name = archive.get("Package", "")
         index_name = record.get("Package", "")
 
