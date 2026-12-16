@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate that the APT index accurately describes every .deb in ./debs."""
+"""Validate the APT index and the Debian archives stored in ./debs."""
 
 from __future__ import annotations
 
@@ -61,12 +61,45 @@ def parse_control(text: str, source: str) -> list[dict[str, str]]:
     return records
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def package_path_for(filename: str) -> Path:
+    if not filename.startswith("./debs/") or "\\" in filename:
+        raise ValidationError(f"Unsafe package Filename: {filename!r}")
+
+    candidate = ROOT / Path(filename[2:])
+    if candidate.is_symlink():
+        raise ValidationError(f"Package path must not be a symlink: {filename}")
+
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(DEBS_DIR.resolve())
+    except ValueError as exc:
+        raise ValidationError(f"Package path escapes debs/: {filename!r}") from exc
+
+    if not resolved.is_file():
+        raise ValidationError(f"Package file is missing or not regular: {filename}")
+    return resolved
+
+
+def run_deb_fields(path: Path, filename: str, *fields: str) -> dict[str, str]:
+    try:
+        result = subprocess.run(
+            ["dpkg-deb", "-f", str(path), *fields],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as exc:
+        raise ValidationError(
+            "dpkg-deb is not installed. Install the dpkg package."
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        message = exc.stderr.strip() or str(exc)
+        raise ValidationError(f"Invalid Debian package {filename}: {message}") from exc
+
+    records = parse_control(result.stdout, filename)
+    if len(records) != 1:
+        raise ValidationError(f"Could not read control metadata from {filename}")
+    return records[0]
 
 
 def generated_index() -> str:
@@ -92,6 +125,56 @@ def generated_index() -> str:
     return result.stdout
 
 
+def canonicalize_package_names(index_text: str) -> str:
+    """Match Package field casing to the value returned by dpkg-deb."""
+    paragraphs = index_text.strip().split("\n\n")
+    normalized: list[str] = []
+
+    for number, paragraph in enumerate(paragraphs, start=1):
+        records = parse_control(paragraph, f"generated Packages record {number}")
+        if len(records) != 1:
+            raise ValidationError(f"Could not parse generated index record {number}")
+
+        record = records[0]
+        filename = record.get("Filename", "")
+        package_path = package_path_for(filename)
+        archive = run_deb_fields(package_path, filename, "Package")
+        archive_name = archive.get("Package", "")
+        index_name = record.get("Package", "")
+
+        if not archive_name or not index_name:
+            raise ValidationError(f"Missing Package field for {filename}")
+        if index_name != archive_name:
+            if index_name.casefold() != archive_name.casefold():
+                raise ValidationError(
+                    f"Package identifier mismatch for {filename}: "
+                    f"index={index_name!r}, archive={archive_name!r}"
+                )
+
+            lines = paragraph.splitlines()
+            replaced = False
+            for line_number, line in enumerate(lines):
+                if line.startswith("Package:"):
+                    lines[line_number] = f"Package: {archive_name}"
+                    replaced = True
+                    break
+            if not replaced:
+                raise ValidationError(f"Package field not found for {filename}")
+            paragraph = "\n".join(lines)
+
+        normalized.append(paragraph)
+
+    return "\n\n".join(normalized) + "\n"
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def validate_index(index_text: str) -> tuple[int, set[str]]:
     records = parse_control(index_text, "generated Packages index")
     if not records:
@@ -99,8 +182,6 @@ def validate_index(index_text: str) -> tuple[int, set[str]]:
 
     indexed_files: set[str] = set()
     package_identities: set[tuple[str, str, str]] = set()
-    deb_root = DEBS_DIR.resolve()
-
     required_fields = ("Package", "Version", "Architecture", "Filename", "Size", "SHA256")
 
     for number, record in enumerate(records, start=1):
@@ -123,24 +204,7 @@ def validate_index(index_text: str) -> tuple[int, set[str]]:
         package_identities.add(identity)
 
         filename = record["Filename"]
-        if not filename.startswith("./debs/") or "\\" in filename:
-            raise ValidationError(
-                f"Unsafe Filename in record {number}: {filename!r}"
-            )
-
-        relative_path = Path(filename[2:])
-        package_path = (ROOT / relative_path).resolve()
-        try:
-            package_path.relative_to(deb_root)
-        except ValueError as exc:
-            raise ValidationError(
-                f"Package path escapes debs/: {filename!r}"
-            ) from exc
-
-        if not package_path.is_file() or package_path.is_symlink():
-            raise ValidationError(
-                f"Package file is missing or is not a regular file: {filename}"
-            )
+        package_path = package_path_for(filename)
         if filename in indexed_files:
             raise ValidationError(f"Duplicate Filename in index: {filename}")
         indexed_files.add(filename)
@@ -161,42 +225,17 @@ def validate_index(index_text: str) -> tuple[int, set[str]]:
         expected_hash = record["SHA256"]
         if not SHA256_RE.fullmatch(expected_hash):
             raise ValidationError(f"Invalid SHA256 value for {filename}")
-        actual_hash = sha256_file(package_path)
-        if expected_hash.lower() != actual_hash:
+        if expected_hash.lower() != sha256_file(package_path):
             raise ValidationError(f"SHA256 mismatch for {filename}")
 
-        try:
-            metadata = subprocess.run(
-                [
-                    "dpkg-deb",
-                    "-f",
-                    str(package_path),
-                    "Package",
-                    "Version",
-                    "Architecture",
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-        except FileNotFoundError as exc:
-            raise ValidationError(
-                "dpkg-deb is not installed. Install the dpkg package."
-            ) from exc
-        except subprocess.CalledProcessError as exc:
-            message = exc.stderr.strip() or str(exc)
-            raise ValidationError(f"Invalid Debian package {filename}: {message}") from exc
-
-        actual_fields = parse_control(metadata.stdout, filename)
-        if len(actual_fields) != 1:
-            raise ValidationError(f"Could not read control metadata from {filename}")
-
-        actual = actual_fields[0]
+        archive = run_deb_fields(
+            package_path, filename, "Package", "Version", "Architecture"
+        )
         for field in ("Package", "Version", "Architecture"):
-            if actual.get(field) != record[field]:
+            if archive.get(field) != record[field]:
                 raise ValidationError(
                     f"{field} mismatch for {filename}: "
-                    f"index={record[field]!r}, package={actual.get(field)!r}"
+                    f"index={record[field]!r}, archive={archive.get(field)!r}"
                 )
 
     actual_files = {
@@ -224,13 +263,21 @@ def main() -> int:
     parser.add_argument(
         "--check-index",
         action="store_true",
-        help="also require the committed Packages file to match the generated index",
+        help="require the committed Packages file to match the generated index",
+    )
+    parser.add_argument(
+        "--write-index",
+        action="store_true",
+        help="write the validated, canonical generated index to Packages",
     )
     args = parser.parse_args()
 
     try:
-        generated = generated_index()
+        generated = canonicalize_package_names(generated_index())
         count, _ = validate_index(generated)
+
+        if args.write_index:
+            PACKAGES_FILE.write_text(generated, encoding="utf-8")
 
         if args.check_index:
             if not PACKAGES_FILE.is_file():
@@ -239,10 +286,12 @@ def main() -> int:
             if committed != generated:
                 raise ValidationError(
                     "Packages is out of date. Regenerate it with "
-                    "dpkg-scanpackages -m ./debs > Packages."
+                    "python3 scripts/validate_repo.py --write-index."
                 )
 
         print(f"OK: validated {count} package records and every .deb file.")
+        if args.write_index:
+            print("OK: wrote the canonical package index to Packages.")
         if args.check_index:
             print("OK: committed Packages matches the generated index.")
         return 0
