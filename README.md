@@ -9,16 +9,18 @@ This repository hosts a static APT package source for Sileo and compatible packa
 
 1. Place the Debian package archive in the debs/ directory.
 2. Check that its Debian control metadata is correct (Package, Version, and Architecture).
-3. Submit the change to main. The package-index workflow regenerates Packages, Packages.gz, and Packages.bz2.
+3. Submit the change to main. The package-index workflow regenerates Packages, Packages.gz, and Packages.bz2 when package files, index metadata, or the generator changes.
 4. The validation workflow checks package metadata and file integrity in pull requests.
 
 To run the integrity check locally, install dpkg-dev and run:
 
     python3 scripts/validate_repo.py
 
-To also verify that the committed Packages file exactly matches the generated index:
+To regenerate the canonical Packages index and verify that it matches the package archives:
 
-    python3 scripts/validate_repo.py --check-index
+    python3 scripts/validate_repo.py --write-index --check-index
+
+The index generator uses the package name reported by dpkg-deb. If a package archive contains a package-name case mismatch, the index is normalized to the archive's canonical value; the .deb itself is not modified.
 
 ## What the checks cover
 
@@ -37,6 +39,6 @@ Only publish packages that you own or have explicit permission to redistribute. 
 - Packages.gz and Packages.bz2 — compressed copies of the package index.
 - Release — APT repository release metadata.
 - index.html — GitHub Pages landing page.
-- .github/workflows/update_repo.yml — rebuilds package indexes after package changes on main.
+- .github/workflows/update_repo.yml — rebuilds package indexes after package or generator changes on main.
 - .github/workflows/repo_validation.yml — validates package files in pull requests.
 - scripts/validate_repo.py — package-index and archive integrity checker.
