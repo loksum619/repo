@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a static APT repository against its Debian archives and indexes."""
+"""Validate committed APT indexes against the Debian archives in ./debs."""
 
 from __future__ import annotations
 
@@ -106,66 +106,6 @@ def run_control_fields(path: Path, filename: str) -> dict[str, str]:
     return records[0]
 
 
-def generated_index() -> str:
-    if not DEBS_DIR.is_dir():
-        raise ValidationError("The debs/ directory is missing.")
-    try:
-        result = subprocess.run(
-            ["dpkg-scanpackages", "-m", "./debs"],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-    except FileNotFoundError as exc:
-        raise ValidationError(
-            "dpkg-scanpackages is unavailable; install dpkg-dev."
-        ) from exc
-    except subprocess.CalledProcessError as exc:
-        detail = exc.stderr.strip() or str(exc)
-        raise ValidationError(f"dpkg-scanpackages failed: {detail}") from exc
-    return result.stdout
-
-
-def canonicalize_package_names(index_text: str) -> str:
-    """Use the Package identifier actually stored in each .deb archive."""
-    paragraphs = [p for p in index_text.strip().split("\n\n") if p.strip()]
-    normalized: list[str] = []
-
-    for number, paragraph in enumerate(paragraphs, start=1):
-        records = parse_control(paragraph, f"generated Packages record {number}")
-        if len(records) != 1:
-            raise ValidationError(f"Could not parse generated record {number}")
-        record = records[0]
-        filename = record.get("Filename", "")
-        archive = run_control_fields(package_path_for(filename), filename)
-        archive_name = archive.get("Package", "")
-        index_name = record.get("Package", "")
-
-        if not archive_name or not index_name:
-            raise ValidationError(f"Missing Package field for {filename}")
-        if index_name != archive_name:
-            if index_name.casefold() != archive_name.casefold():
-                raise ValidationError(
-                    f"Package identifier mismatch for {filename}: "
-                    f"index={index_name!r}, archive={archive_name!r}"
-                )
-            lines = paragraph.splitlines()
-            for line_number, line in enumerate(lines):
-                if line.startswith("Package:"):
-                    lines[line_number] = f"Package: {archive_name}"
-                    break
-            else:
-                raise ValidationError(f"Package field not found for {filename}")
-            paragraph = "\n".join(lines)
-
-        normalized.append(paragraph)
-
-    if not normalized:
-        raise ValidationError("The generated Packages index is empty.")
-    return "\n\n".join(normalized) + "\n"
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -187,9 +127,9 @@ def all_deb_files() -> set[str]:
 
 
 def validate_index(index_text: str) -> tuple[int, set[str], set[str]]:
-    records = parse_control(index_text, "generated Packages index")
+    records = parse_control(index_text, "Packages")
     if not records:
-        raise ValidationError("The generated Packages index is empty.")
+        raise ValidationError("The Packages index is empty.")
 
     indexed_files: set[str] = set()
     identities: set[tuple[str, str, str]] = set()
@@ -257,24 +197,7 @@ def validate_index(index_text: str) -> tuple[int, set[str], set[str]]:
     return len(records), indexed_files, architectures
 
 
-def expected_compressed_indexes(index_text: str) -> dict[Path, bytes]:
-    raw = index_text.encode("utf-8")
-    return {
-        ROOT / "Packages.gz": gzip.compress(raw, compresslevel=9, mtime=0),
-        ROOT / "Packages.bz2": bz2.compress(raw, compresslevel=9),
-    }
-
-
-def check_committed_indexes(index_text: str) -> None:
-    if not PACKAGES_FILE.is_file():
-        raise ValidationError("Packages is missing.")
-    committed = PACKAGES_FILE.read_text(encoding="utf-8")
-    if committed != index_text:
-        raise ValidationError(
-            "Packages is stale or differs from the generated index. "
-            "Run: python3 scripts/validate_repo.py --write-index"
-        )
-
+def check_compressed_indexes(index_text: str) -> None:
     for path, algorithm in COMPRESSED_INDEXES.items():
         if not path.is_file():
             raise ValidationError(f"{path.name} is missing.")
@@ -288,16 +211,7 @@ def check_committed_indexes(index_text: str) -> None:
         except (OSError, EOFError) as exc:
             raise ValidationError(f"{path.name} is corrupt: {exc}") from exc
         if decoded != index_text:
-            raise ValidationError(
-                f"{path.name} does not match Packages. "
-                "Run: python3 scripts/validate_repo.py --write-index"
-            )
-
-
-def write_indexes(index_text: str) -> None:
-    PACKAGES_FILE.write_text(index_text, encoding="utf-8")
-    for path, payload in expected_compressed_indexes(index_text).items():
-        path.write_bytes(payload)
+            raise ValidationError(f"{path.name} does not match Packages.")
 
 
 def validate_release_architectures(architectures: set[str]) -> None:
@@ -317,16 +231,10 @@ def validate_release_architectures(architectures: set[str]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
+    parser.add_argument(
         "--check-index",
         action="store_true",
-        help="check Packages and both compressed indexes against the .deb files",
-    )
-    mode.add_argument(
-        "--write-index",
-        action="store_true",
-        help="regenerate Packages, Packages.gz, and Packages.bz2 from .deb files",
+        help="explicitly check Packages and both compressed indexes (the default)",
     )
     parser.add_argument(
         "--check-release",
@@ -336,15 +244,12 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        index_text = canonicalize_package_names(generated_index())
+        if not PACKAGES_FILE.is_file():
+            raise ValidationError("Packages is missing.")
+        index_text = PACKAGES_FILE.read_text(encoding="utf-8")
         count, _, architectures = validate_index(index_text)
-
-        if args.write_index:
-            write_indexes(index_text)
-            print("OK: wrote Packages, Packages.gz, and Packages.bz2.")
-        else:
-            check_committed_indexes(index_text)
-            print("OK: committed and compressed indexes match generated metadata.")
+        check_compressed_indexes(index_text)
+        print("OK: Packages.gz and Packages.bz2 match Packages.")
 
         if args.check_release:
             validate_release_architectures(architectures)
