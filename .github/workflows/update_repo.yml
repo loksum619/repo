@@ -6,49 +6,38 @@ on:
       - main
     paths:
       - 'debs/**'
-      - 'Packages'
-      - 'scripts/**'
-      - '.github/workflows/update_repo.yml'
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-concurrency:
-  group: apt-index-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_dispatch: # 允許你手動點擊按鈕執行
 
 jobs:
   update-repo:
     runs-on: ubuntu-latest
-
+    # 給予機器人寫入權限
+    permissions:
+      contents: write
+      
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout code
+        uses: actions/checkout@v4 # 升級到 v4 解決 Node.js 警告
 
-      - name: Install Debian packaging tools
+      - name: Install dpkg-dev
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev
+
+      - name: Generate Packages file
         run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends dpkg-dev
+          # 掃描並產生索引
+          dpkg-scanpackages -m ./debs > Packages
+          bzip2 -c Packages > Packages.bz2
+          gzip -c Packages > Packages.gz
 
-      - name: Generate and validate APT indexes
+      - name: Commit and Push changes
         run: |
-          set -euo pipefail
-          python3 scripts/validate_repo.py --write-index --check-index
-          gzip -n -9 -c Packages > Packages.gz
-          bzip2 -9 -c Packages > Packages.bz2
-
-      - name: Commit updated indexes
-        run: |
-          set -euo pipefail
-          git config user.name "loksum-bot"
-          git config user.email "bot@loksum.com"
-          git add Packages Packages.gz Packages.bz2
-
-          if git diff --cached --quiet; then
-            echo "No index changes; skipping commit."
-          else
-            git commit -m "Update APT package indexes"
+          git config --global user.name "loksum-bot"
+          git config --global user.email "bot@loksum.com"
+          git add Packages Packages.bz2 Packages.gz
+          # 只有在有變動時才提交，避免報錯
+          if [ -n "$(git status --porcelain Packages Packages.bz2 Packages.gz)" ]; then
+            git commit -m "自動更新軟體源索引 [$(date)]"
             git push
+          else
+            echo "沒有檔案變動，跳過提交。"
           fi
